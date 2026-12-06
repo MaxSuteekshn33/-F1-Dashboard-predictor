@@ -102,6 +102,16 @@ def hazards(circuit_key: int | None) -> dict:
 def context(session_key: int, lap: int | None = None) -> dict:
     """Everything the simulator needs at the as-of lap."""
     st = rs.state(session_key, lap)
+    # A running car whose tyre the feed has not named yet is still on a tyre. For the strategy maths it is taken to
+    # be on the compound most of the field is on (an ASSUMPTION, flagged on the row); without this the planner
+    # reads "no slick fitted" and sends the car straight to the pits, which wrecks every simulated outcome.
+    known = [r["compound"] for r in st["rows"] if r["status"] == "RUNNING" and r["compound"]]
+    if known:
+        usual = max(set(known), key=known.count)
+        for r in st["rows"]:
+            if r["status"] == "RUNNING" and not r["compound"]:
+                r["compound"], r["compound_assumed"] = usual, True
+                r["compounds_used"] = r["compounds_used"] or [usual]
     m = sg.tyre_model(session_key, st["lap"])
     hz = hazards(st["session"]["circuit_key"])
     return {"st": st, "m": m, "hz": hz, "wet": wetness_now(st)}

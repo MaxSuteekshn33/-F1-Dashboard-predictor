@@ -78,7 +78,13 @@ def load(session_key: int) -> dict:
     if len(laps):
         nxt = laps.groupby("driver_number")["date_start"].shift(-1)
         same = laps.groupby("driver_number")["lap_number"].shift(-1) == laps.lap_number + 1
-        laps["end"] = np.where(same & nxt.notna(), nxt, laps.date_start + laps.lap_duration)
+        # A lap ends when the next one starts. The live feed can announce the next lap before it has a real start
+        # time (seen in the 2026 Abu Dhabi race: the new record carried the previous lap's start and no duration),
+        # which would make the lap in progress look finished in zero seconds. A following start only counts when it
+        # is a plausible lap later, and a duration only when it is positive; otherwise the lap is still running.
+        laps["lap_duration"] = laps.lap_duration.where(laps.lap_duration > 0)
+        real_next = same & nxt.notna() & (nxt - laps.date_start > 20)
+        laps["end"] = np.where(real_next, nxt, laps.date_start + laps.lap_duration)
         laps["lap_duration"] = laps.lap_duration.fillna(laps.end - laps.date_start)
         pit_in = laps.groupby("driver_number")["is_pit_out_lap"].shift(-1).fillna(0)
         laps["is_pit_in_lap"] = pd.to_numeric(pit_in, errors="coerce").fillna(0).astype(int)
@@ -215,6 +221,13 @@ def _state(session_key: int, lap: int | None = None) -> dict:
         last = g.iloc[-1] if g is not None else None
         st = stints[(stints.driver_number == dn) & (stints.lap_start <= n + 1)].sort_values("stint_number") if len(stints) else stints
         cur = st.iloc[-1] if len(st) else None
+        # The live feed sometimes opens a new stint record before it knows the tyre (and without a pit stop having
+        # happened). A stint with no compound is not evidence of a tyre change, so the last stint that names its
+        # compound stays the current one.
+        if cur is not None and (cur.compound is None or pd.isna(cur.compound)):
+            named = st[st.compound.notna()]
+            if len(named):
+                cur = named.iloc[-1]
         age = None
         if cur is not None:
             # tyre age is unknown until the feed says what the set had done before; count from the stint start then
