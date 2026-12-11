@@ -159,7 +159,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             {r.alert && <div className="flex items-center gap-3 border-t border-warn/30 bg-warn/10 px-4 py-2 text-[13px] text-warn">{r.alert}<button className="btn ml-auto !py-1" onClick={r.clearAlert}>Dismiss</button></div>}
           </div>
         </header>
-        <main id="main" key={path} className="page-in mx-auto max-w-[1560px] px-3 pb-28 pt-6 sm:px-5 lg:px-7 lg:pb-12">{children}</main>
+        <main id="main" key={path} className="page-in mx-auto max-w-[1560px] px-3 pb-28 pt-6 sm:px-5 lg:px-7 lg:pb-12">
+          {r.apiDown && !["/play", "/account"].includes(path) && (
+            <div role="alert" className="mb-5 border-l-[3px] border-bad bg-bad/10 px-4 py-3 prose-body text-[#ffb3ae]">
+              <b>Race data is unavailable right now.</b> The service that supplies timing, predictions and strategy is not responding, so these pages have nothing to show. Predictions, leagues and your account still work. Reload the page in a few minutes.
+            </div>)}
+          {children}
+        </main>
         {/* phone and tablet: the five main sections as a gradient dock */}
         <nav aria-label="Main sections" className="fixed inset-x-0 bottom-0 z-30 flex justify-center border-t border-white/10 bg-[#0b0b11]/[.96] px-2 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
           <GradientMenu items={DOCK} active={path} size="sm" />

@@ -45,7 +45,7 @@ export async function api<T = any>(path: string, body?: unknown, attempt = 0): P
     return api<T>(path, body, attempt + 1);
   }
   if (!r.ok) {
-    let msg = `${r.status}`;
+    let msg = r.status >= 502 && r.status <= 504 ? "The data service is not running at the moment." : `${r.status}`;
     try { msg = (await r.json()).detail || msg; } catch {}
     throw new Error(msg);
   }
@@ -103,6 +103,8 @@ type Race = {
   lap: number | null; setLap: (l: number | null) => void; driver: number | null; setDriver: (d: number | null) => void;
   cmd: any | null; cmdError: string | null; cmdLoading: boolean; status: any | null; tick: number; alert: string | null; clearAlert: () => void;
   q: string; wsState: "connecting" | "open" | "closed";
+  /** set when the data service itself cannot be reached, so no page has anything to show */
+  apiDown: string | null;
 };
 const Ctx = createContext<Race>(null as any);
 export const useRace = () => useContext(Ctx);
@@ -116,7 +118,7 @@ export function RaceProvider({ children }: { children: React.ReactNode }) {
   const [wsState, setWs] = useState<"connecting" | "open" | "closed">("connecting");
   const [slow, setSlow] = useState(0);
   useEffect(() => { const t = setInterval(() => setSlow((x) => x + 1), 300000); return () => clearInterval(t); }, []);
-  const { data: status } = useApi<any>("/api/status", slow);
+  const { data: status, error: statusError } = useApi<any>("/api/status", slow);
   const { data: sessions } = useApi<any[]>("/api/sessions", 0);
   useEffect(() => { if (status && sessionKey === null) setKey(status.default_session); }, [status, sessionKey]);
   const setSessionKey = useCallback((k: number) => { setKey(k); setLap(null); setDriver(null); }, []);
@@ -160,6 +162,6 @@ export function RaceProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(t);
   }, [running, wsState]);
   const value: Race = { sessions: sessions || [], sessionKey, setSessionKey, lap, setLap, driver, setDriver, cmd, cmdError, cmdLoading, status, tick,
-    alert, clearAlert: () => setAlert(null), q, wsState };
+    alert, clearAlert: () => setAlert(null), q, wsState, apiDown: !status && statusError ? statusError : null };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
