@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Bar as RBar, BarChart, CartesianGrid, Cell, ErrorBar, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { api, useApi } from "@/lib/api";
+import Link from "next/link";
+import { api, useApi, useRace } from "@/lib/api";
 import { resolveDeferred } from "@/lib/browserSim";
 import { Bar, ChartTip, Driver, GRID, Notes, Panel, Stat, State, Tabs, Tag, Tyre, dt, num, pct, signed, teamColour } from "@/components/ui";
 import { PositionDist } from "@/components/Options";
@@ -17,6 +18,29 @@ function Countdown({ start }: { start: number }) {
   return <span className="num">{d > 0 && <>{d}<span className="text-[18px] text-faint">d </span></>}{h}<span className="text-[18px] text-faint">h </span>{m}<span className="text-[18px] text-faint">m</span></span>;
 }
 
+/** Between seasons there is no race to preview: say so, and point at what still works. */
+function OffSeason({ reason }: { reason: string }) {
+  const { status } = useRace();
+  const ns = status?.next_session;
+  if (!/No upcoming race/.test(reason || "")) return <State empty={reason} />;
+  return (
+    <div className="mx-auto max-w-2xl">
+      <Panel title="The season has finished">
+        <div className="space-y-3 prose-body text-dim">
+          <p>There is no race to preview at the moment. The next season's calendar has not been published in the data sources yet; this page fills in by itself once it is, with the forecast, the prediction and the strategy for the opening round.</p>
+          {ns && <p>Next on track: <b className="text-ink">{ns.location}, {ns.session_name}</b>, {new Date(ns.date_start * 1000).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}.</p>}
+          <p>Until then, every race of the finished season can be replayed lap by lap.</p>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link href="/" className="btn primary">Replay the last race</Link>
+          <Link href="/history" className="btn">Race history</Link>
+          <Link href="/play" className="btn">Season standings in your leagues</Link>
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
 export default function NextRace() {
   const { data: d, loading, error } = useApi<any>("/api/next");
   const [tab, setTab] = useState("prediction");
@@ -28,7 +52,7 @@ export default function NextRace() {
   const [res, setRes] = useState<any | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (d?.available && !driver) setDriver(d.prediction.drivers[0].driver_id); }, [d, driver]);
   if (!d) return <State loading={loading || !error} error={error} />;
-  if (!d.available) return <State empty={d.reason} />;
+  if (!d.available) return <OffSeason reason={d.reason} />;
   const race = d.race, c = d.circuit, p = d.prediction, fc = d.forecast, hz = d.base_rates;
   const run = () => {
     setBusy(true); setErr(null);

@@ -106,7 +106,7 @@ export default function Predictor() {
       )}
 
       {tab === "prerace" && (
-        <State loading={prL} error={prE} empty={pr && !pr.available ? pr.reason : null}>
+        <State loading={prL} error={prE} empty={pr && !pr.available ? (/No upcoming race/.test(pr.reason) ? "The season has finished and the next calendar is not published yet. Choose “Selected race (backtest)” above to see the pre-race prediction for any finished race." : pr.reason) : null}>
           {pr?.available && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-baseline gap-3">
